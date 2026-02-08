@@ -16,14 +16,14 @@ pub struct StyledText {
 // TODO: Fix flickering issue thatm ight be bc when there is a string at the end of the text
 
 pub struct Scenario {
-    bg: Color,
-    x: usize,
-    y: usize,
-    z: u8,
-    is_centered_x: bool,
-    is_centered_y: bool,
-    figlet: FIGfont,
-    max_widht: u16,
+    pub bg: Color,
+    pub x: usize,
+    pub y: usize,
+    pub z: u8,
+    pub is_centered_x: bool,
+    pub is_centered_y: bool,
+    pub figlet: FIGfont,
+    pub max_widht: u16,
 }
 
 impl Scenario {
