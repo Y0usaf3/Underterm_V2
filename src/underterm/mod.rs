@@ -144,7 +144,7 @@ pub async fn introduction(rael: &mut Rael) -> Map {
                         _ = tokio::time::sleep(Duration::from_millis(40)) => {},
                         _ = async {
                             loop {
-                                if rael.inputs.snapshot().await.keys.contains(&KeyEvent::new(
+                                if rael.inputs.take_snapshot().await.keys.contains(&KeyEvent::new(
                                     crossterm::event::KeyCode::Enter,
                                     KeyModifiers::NONE,
                                 )) {
@@ -208,49 +208,64 @@ pub enum MapPage {
 }
 
 pub async fn menu(rael: &mut Rael) -> Map {
-    let page = MapPage::Main;
-    let mut new_btn = StyledText {
+    let mut page = MapPage::Main;
+    let new_btn = StyledText {
         content: "New".to_string(),
         fg: Color::new(255, 255, 255),
     };
-    let mut settings_btn = StyledText {
+    let settings_btn = StyledText {
         content: "Settings".to_string(),
         fg: Color::new(255, 255, 255),
     };
+    let mut btn_vec = [new_btn, settings_btn];
+    let mut current_index = 0;
     let mut s = Scenario::new(
         Color::new(0, 0, 0),
-        (0, (rael.height / 3).into(), 0),
+        (0, 0, 1),
         Some((true, false)),
         "./src/underterm/maxiwi.flf",
-        1000,
+        40,
     );
     loop {
         match page {
             MapPage::Main => {
-                s.y = (rael.height / 3).into();
-                s.set_text(rael, &vec![new_btn.clone()]);
-                s.y = (rael.height / 3 + 9).into();
-                s.set_text(rael, &vec![settings_btn.clone()]);
-                tokio::select! {
-                                    _ = tokio::time::sleep(Duration::from_secs(40000)) => {},
-                                    _ = async {
-                                        loop {
-                                            if rael.inputs.snapshot().await.keys.contains(&KeyEvent::new(
-                                                crossterm::event::KeyCode::Up,
-                                                KeyModifiers::NONE,
-                                            )) || rael.inputs.snapshot().await.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Down, KeyModifiers::NONE))  {
-                                                if new_btn.fg == (Color {r:255, g:255, b:255}) { new_btn.fg = Color {r:255,g:255, b:100} } else {new_btn.fg = Color {r:255,g:255,b:255}}; if settings_btn.fg == (Color { r:255,g:255,b:255 }){ settings_btn.fg = Color { r:255, g:255, b:100 }} else {settings_btn.fg = Color {r:255,g:255, b:255};
+                rael.clear();
+                for btn in btn_vec.iter_mut() {
+                    btn.fg = Color::new(255, 255, 255);
+                }
+                btn_vec[current_index].fg = Color::new(255, 255, 100);
+                for (i, btn) in btn_vec.iter().enumerate() {
+                    s.y = (i as u16 * 18).into();
+                    s.set_text(rael, &vec![btn.clone()]);
+                }
+                let _ = rael.render(None).await;
 
-                                                }
-                                            }
-                                            if rael.inputs.snapshot().await.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Enter,KeyModifiers::NONE)) {
-                break;
-                                            }
-                                            tokio::task::yield_now().await;
-                                            sleep(Duration::from_millis(2)).await;
-                                        }
-                                    }=> {break;}
-                                };
+                tokio::select! {
+                    _ = tokio::time::sleep(Duration::from_secs(40000)) => {},
+                    _ = async {
+                        loop {
+                            let snapshot = rael.inputs.take_snapshot().await;
+                            if snapshot.keys.contains(&KeyEvent::new(
+                                crossterm::event::KeyCode::Up,
+                                KeyModifiers::NONE,
+                            )) {
+                                if current_index == 0 {
+                                  current_index = btn_vec.len() - 1;
+                              } else {
+                                  current_index -= 1;
+                              }
+                                break;
+                            } else if  snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Down, KeyModifiers::NONE)) {
+                                current_index = (current_index + 1) % btn_vec.len();
+                                break;
+                            } else if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Enter,KeyModifiers::NONE)) {
+                              page = MapPage::Settings;
+                              break;
+                            };
+                           sleep(Duration::from_millis(8)).await;
+                        };
+                    }=> {}
+                };
             }
             MapPage::Settings => {}
             MapPage::Worlds => {}
