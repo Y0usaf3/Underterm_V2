@@ -6,8 +6,8 @@ use crossterm::event::KeyModifiers;
 use rael::Color;
 use rael::ImageAsset;
 use rael::Rael;
-use tokio::time::sleep;
 use tokio::time::Duration;
+use tokio::time::sleep;
 
 use crate::assets;
 use crate::underterm::text::TextCommand;
@@ -267,7 +267,11 @@ pub async fn menu(rael: &mut Rael) -> Map {
                     }=> {}
                 };
             }
-            MapPage::Settings => {}
+            MapPage::Settings => loop {
+                let _ = rael.render(None).await;
+                rael.clear();
+                sleep(Duration::from_secs(1)).await;
+            },
             MapPage::Worlds => {}
         }
     }
