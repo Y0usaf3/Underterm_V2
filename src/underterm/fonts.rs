@@ -141,13 +141,8 @@ impl Scenario {
                 .figlet
                 .convert(phrase)
                 .expect("figlet conversion failed");
-            let mut figure_str = figure.to_string();
-            if let Some(pos) = figure_str.find('i') {
-                // dont fucking ask me why
-                figure_str.remove(pos);
-            }
+            let figure_str = figure.to_string();
             let figlet_lines: Vec<&str> = figure_str.lines().collect();
-
             for (dy, line) in figlet_lines.iter().enumerate() {
                 let y_pos = y_cursor + dy * 2;
                 for (dx, ch) in line.chars().enumerate() {

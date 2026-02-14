@@ -1,13 +1,14 @@
 use crate::underterm::fonts::Scenario;
 use crate::underterm::fonts::StyledText;
 use crate::underterm::text::*;
+use crate::underterm::worlds_widget::World;
 use crossterm::event::KeyEvent;
 use crossterm::event::KeyModifiers;
 use rael::Color;
 use rael::ImageAsset;
 use rael::Rael;
-use tokio::time::Duration;
 use tokio::time::sleep;
+use tokio::time::Duration;
 
 use crate::assets;
 use crate::underterm::text::TextCommand;
@@ -17,6 +18,7 @@ mod fonts;
 
 mod figlet;
 mod text;
+mod worlds_widget;
 
 pub enum Map {
     Intro,
@@ -201,81 +203,243 @@ pub async fn introduction(rael: &mut Rael) -> Map {
     Map::Menu
 }
 
+#[derive(Debug, Clone)]
 pub enum MapPage {
     Main,
     Settings,
     Worlds,
+    Credits,
+}
+
+#[derive(Debug, Clone)]
+pub struct Buttons {
+    btns: Vec<Button>,
+    current: u8,
+    selected_color: Color,
+    unselected_color: Color,
+}
+
+#[derive(Debug, Clone)]
+pub struct Button {
+    text: String,
+    action: MapPage,
+}
+
+#[derive(PartialEq)]
+enum State {
+    Up,
+    Down,
+    Left,
+    Right,
+    Enter,
+}
+
+impl Buttons {
+    pub fn new(btns: Vec<Button>, scolor: Color, ucolor: Color) -> Self {
+        Buttons {
+            btns,
+            current: 0,
+            selected_color: scolor,
+            unselected_color: ucolor,
+        }
+    }
+
+    pub fn get_btns_text(&self) -> Vec<StyledText> {
+        let mut temp = Vec::new();
+        for (i, btn) in self.btns.iter().enumerate() {
+            temp.push(StyledText {
+                content: btn.text.to_owned(),
+                fg: if i as u8 == self.current {
+                    self.selected_color
+                } else {
+                    self.unselected_color
+                },
+            });
+        }
+        temp
+    }
+
+    pub fn up(&mut self) -> Vec<StyledText> {
+        if self.current == 0 {
+            self.current = self.btns.len() as u8 - 1;
+        } else {
+            self.current -= 1;
+        };
+        self.get_btns_text()
+    }
+
+    pub fn down(&mut self) -> Vec<StyledText> {
+        self.current = (self.current + 1) % self.btns.len() as u8;
+        self.get_btns_text()
+    }
+
+    pub fn enter(&self) -> MapPage {
+        self.btns[self.current as usize].action.clone()
+    }
 }
 
 pub async fn menu(rael: &mut Rael) -> Map {
     let mut page = MapPage::Main;
-    let new_btn = StyledText {
-        content: "New".to_string(),
-        fg: Color::new(255, 255, 255),
+    let world = World {
+        name: "USER".to_string(),
+        map_name: "Ruins - mraow".to_string(),
+        time: "99:99".to_string(),
+        level_of_violence: "LVL1".to_string(),
     };
-    let settings_btn = StyledText {
-        content: "Settings".to_string(),
-        fg: Color::new(255, 255, 255),
-    };
-    let mut btn_vec = [new_btn, settings_btn];
-    let mut current_index = 0;
+
+    // Initialize the Buttons controller
+    let mut main_buttons = Buttons::new(
+        vec![
+            Button {
+                text: "New".to_string(),
+                action: MapPage::Worlds,
+            },
+            Button {
+                text: "Settings".to_string(),
+                action: MapPage::Settings,
+            },
+            Button {
+                text: "Credits".to_string(),
+                action: MapPage::Credits,
+            },
+        ],
+        Color::new(255, 255, 100),
+        Color::new(255, 255, 255),
+    );
+
+    let mut world_buttons = Buttons::new(
+        vec![
+            Button {
+                text: "Continue".to_string(),
+                action: MapPage::Worlds,
+            },
+            Button {
+                text: "Reset".to_string(),
+                action: MapPage::Settings,
+            },
+            Button {
+                text: "Settings".to_string(),
+                action: MapPage::Credits,
+            },
+        ],
+        Color::new(255, 255, 100),
+        Color::new(255, 255, 255),
+    );
+
     let mut s = Scenario::new(
         Color::new(0, 0, 0),
         (0, 0, 1),
         Some((true, false)),
-        "./src/underterm/maxiwi.flf",
+        "./src/underterm/term.flf",
         40,
     );
+
     loop {
-        match page {
+        match &page {
             MapPage::Main => {
                 rael.clear();
-                for btn in btn_vec.iter_mut() {
-                    btn.fg = Color::new(255, 255, 255);
-                }
-                btn_vec[current_index].fg = Color::new(255, 255, 100);
-                for (i, btn) in btn_vec.iter().enumerate() {
+
+                let styled_btns = main_buttons.get_btns_text();
+
+                for (i, styled_text) in styled_btns.iter().enumerate() {
                     s.y = (i as u16 * 18).into();
-                    s.set_text(rael, &vec![btn.clone()]);
+                    s.set_text(rael, &vec![styled_text.clone()]);
                 }
+
                 let _ = rael.render(None).await;
 
+                let mut state: Option<State> = None;
+
                 tokio::select! {
-                    _ = tokio::time::sleep(Duration::from_secs(40000)) => {},
                     _ = async {
                         loop {
                             let snapshot = rael.inputs.take_snapshot().await;
-                            if snapshot.keys.contains(&KeyEvent::new(
-                                crossterm::event::KeyCode::Up,
-                                KeyModifiers::NONE,
-                            )) {
-                                if current_index == 0 {
-                                  current_index = btn_vec.len() - 1;
-                              } else {
-                                  current_index -= 1;
-                              }
+
+                            if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Up, KeyModifiers::NONE)) {
+                                 state = Some(State::Up);
                                 break;
-                            } else if  snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Down, KeyModifiers::NONE)) {
-                                current_index = (current_index + 1) % btn_vec.len();
+                            }
+
+                            if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Down, KeyModifiers::NONE)) {
+                                state = Some(State::Down);
                                 break;
-                            } else if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Enter,KeyModifiers::NONE)) {
-                              page = MapPage::Settings;
-                              break;
+                            }
+
+                            if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Enter, KeyModifiers::NONE)) {
+                                state = Some(State::Enter);
+                                break;
                             };
-                           sleep(Duration::from_millis(8)).await;
-                        };
-                    }=> {}
+
+                            sleep(Duration::from_millis(8)).await;
+                        }
+                    } => {
+                        if state == Some(State::Up) {
+                            main_buttons.up();
+                        } else if state == Some(State::Down) {
+                            main_buttons.down();
+                        } else if state == Some(State::Enter) {
+                            page = main_buttons.enter();
+                        }
+                    }
                 };
             }
-            MapPage::Settings => loop {
-                let _ = rael.render(None).await;
+            MapPage::Settings => {
                 rael.clear();
-                sleep(Duration::from_secs(1)).await;
-            },
-            MapPage::Worlds => {}
+                let texts = world_buttons.get_btns_text();
+                world.draw_world(rael, 10, texts);
+                let _ = rael.render(None).await;
+                let mut state: Option<State> = None;
+                tokio::select! {
+                    _ = async {
+                        loop {
+                            let snapshot = rael.inputs.take_snapshot().await;
+
+                            if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Up, KeyModifiers::NONE)) {
+                                 state = Some(State::Up);
+                                break;
+                            }
+
+                            if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Down, KeyModifiers::NONE)) {
+                                state = Some(State::Down);
+                                break;
+                            }
+
+                            if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Left, KeyModifiers::NONE)) {
+                                 state = Some(State::Left);
+                                break;
+                            }
+
+                            if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Right, KeyModifiers::NONE)) {
+                                state = Some(State::Right);
+                                break;
+                            }
+
+                            if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Enter, KeyModifiers::NONE)) {
+                                state = Some(State::Enter);
+                                break;
+                            };
+
+                            sleep(Duration::from_millis(8)).await;
+                        }
+                    } => {
+                        if state == Some(State::Up) || state == Some(State::Left){
+                            world_buttons.up();
+                        } else if state == Some(State::Down) || state == Some(State::Right) {
+                            world_buttons.down();
+                        } else if state == Some(State::Enter) {
+                            page = world_buttons.enter();
+                        }
+                    }
+                };
+            }
+            MapPage::Worlds => {
+                return Map::Exit;
+            }
+            MapPage::Credits => {
+                return Map::Exit;
+            }
         }
     }
-    rael.clear();
-    let _ = rael.render(None).await;
-    Map::Exit
 }
+
+// ok so uh, gotta work on the Worlds map, i uh, need to start working on the save file stuff
