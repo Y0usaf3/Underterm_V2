@@ -6,10 +6,10 @@ use crate::underterm::{
 };
 
 pub struct World {
-    pub name: String,
-    pub level_of_violence: String,
-    pub time: String,
-    pub map_name: String,
+    pub name: Option<String>,
+    pub level_of_violence: Option<String>,
+    pub time: Option<String>,
+    pub map_name: Option<String>,
 }
 
 impl World {
@@ -63,9 +63,11 @@ impl World {
         scenario.is_centered_x = false;
         for (i, btn) in texts.iter().enumerate() {
             if i == 0 {
-                scenario.x = (rael.widht / 8) as usize;
+                scenario.x = (rael.widht / 3) as usize;
             } else if i == 1 {
-                scenario.x = ((rael.widht * 6) / 8) as usize;
+                scenario.x = (((rael.widht * 2) / 3)
+                    - scenario.figlet.get_char_widths(&btn.content) as u16)
+                    as usize;
             } else if i == 2 {
                 scenario.y = (y + 56).into();
                 scenario.is_centered_x = true;

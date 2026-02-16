@@ -1,5 +1,6 @@
 use crate::underterm::fonts::Scenario;
 use crate::underterm::fonts::StyledText;
+use crate::underterm::save::Save;
 use crate::underterm::text::*;
 use crate::underterm::worlds_widget::World;
 use crossterm::event::KeyEvent;
@@ -17,6 +18,7 @@ use assets::*;
 mod fonts;
 
 mod figlet;
+mod save;
 mod text;
 mod worlds_widget;
 
@@ -280,11 +282,16 @@ impl Buttons {
 
 pub async fn menu(rael: &mut Rael) -> Map {
     let mut page = MapPage::Main;
-    let world = World {
-        name: "USER".to_string(),
-        map_name: "Ruins - mraow".to_string(),
-        time: "99:99".to_string(),
-        level_of_violence: "LVL1".to_string(),
+    let world = if Save::save_exist() {
+        let save = Save::load().unwrap();
+        Some(World {
+            name: save.name,
+            map_name: save.map_path,
+            level_of_violence: save.lvl.to_string(),
+            time: save.time,
+        })
+    } else {
+        None
     };
 
     // Initialize the Buttons controller
@@ -383,7 +390,8 @@ pub async fn menu(rael: &mut Rael) -> Map {
                     }
                 };
             }
-            MapPage::Settings => {
+            MapPage::Settings => return Map::Exit,
+            MapPage::Worlds => {
                 rael.clear();
                 let texts = world_buttons.get_btns_text();
                 world.draw_world(rael, 10, texts);
@@ -431,9 +439,6 @@ pub async fn menu(rael: &mut Rael) -> Map {
                         }
                     }
                 };
-            }
-            MapPage::Worlds => {
-                return Map::Exit;
             }
             MapPage::Credits => {
                 return Map::Exit;
