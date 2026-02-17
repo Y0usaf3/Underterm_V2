@@ -6,7 +6,7 @@ use rael::*;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> std::io::Result<()> {
-    let mut rael = Rael::new(std::io::stdout(), "Rael Simple Example")?;
+    let mut rael = Rael::new(std::io::stdout(), "UnderTerm")?;
     let mut current_map = Map::Intro;
     rael.force_clear();
     let _ = rael.render(None).await;
@@ -15,6 +15,7 @@ async fn main() -> std::io::Result<()> {
         current_map = match current_map {
             Map::Intro => underterm::introduction(&mut rael).await,
             Map::Menu => underterm::menu(&mut rael).await,
+            Map::New => underterm::new(&mut rael).await,
             Map::Exit => break,
         }
     }

@@ -37,11 +37,25 @@ impl Color {
     }
 
     pub fn make_it_more_deltarune(&self, deltarune: f32) -> Self {
-        let deltarune = deltarune.clamp(0.0, 1.0);
-        Color {
-            r: (self.r as f32 * deltarune) as u8,
-            g: (self.g as f32 * deltarune) as u8,
-            b: (self.b as f32 * deltarune) as u8,
+        let deltarune = deltarune.clamp(0.0, 2.0);
+        if deltarune > 1.0 {
+            let light_factor = (deltarune - 1.0).min(1.0);
+
+            let r = self.r as f32 + (255.0 - self.r as f32) * light_factor;
+            let g = self.g as f32 + (255.0 - self.g as f32) * light_factor;
+            let b = self.b as f32 + (255.0 - self.b as f32) * light_factor;
+
+            Color {
+                r: r.clamp(0.0, 255.0) as u8,
+                g: g.clamp(0.0, 255.0) as u8,
+                b: b.clamp(0.0, 255.0) as u8,
+            }
+        } else {
+            Color {
+                r: (self.r as f32 * deltarune) as u8,
+                g: (self.g as f32 * deltarune) as u8,
+                b: (self.b as f32 * deltarune) as u8,
+            }
         }
     }
 }
@@ -59,10 +73,10 @@ pub struct Rael {
     pub z_buffer: [[u8; MAX]; MAX],
     pub colors: BiMap<u16, Color>,
     pub stdout: Stdout,
-    pub old: Box<[[u16; MAX]; MAX]>,
+    pub old: [[u16; MAX]; MAX],
     pub inputs: Input,
     pub chars: [[char; MAX]; MAX / 2],
-    pub old_chars: Box<[[char; MAX]; MAX / 2]>,
+    pub old_chars: [[char; MAX]; MAX / 2],
     pub dirty_rows: [u128; 2],
 }
 
@@ -99,11 +113,11 @@ impl Rael {
             z_buffer: [[0; MAX]; MAX],
             colors,
             stdout,
-            old: Box::new([[1; MAX]; MAX]),
+            old: [[1; MAX]; MAX],
             inputs: Input::new(reader),
             chars: [[' '; MAX]; MAX / 2],
             dirty_rows: [0; 2],
-            old_chars: Box::new([[' '; MAX]; MAX / 2]),
+            old_chars: [[' '; MAX]; MAX / 2],
         })
     }
 
@@ -175,8 +189,8 @@ impl Rael {
     }
 
     pub fn clear(&mut self) {
-        *self.old = self.pixels;
-        *self.old_chars = self.chars;
+        self.old = self.pixels;
+        self.old_chars = self.chars;
         self.dirty_rows = [0; 2];
         for y in 0..self.height as usize {
             let pixel_y1 = y * 2;
@@ -206,7 +220,7 @@ impl Rael {
 
     pub fn force_clear(&mut self) {
         // all those clears was not enough, so i made this >:3
-        *self.old = [[255; MAX]; MAX];
+        self.old = [[255; MAX]; MAX];
         self.pixels = [[0; MAX]; MAX];
         self.z_buffer = [[0; MAX]; MAX];
         self.chars = [[' '; MAX]; MAX / 2];

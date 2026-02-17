@@ -18,14 +18,18 @@ use assets::*;
 mod fonts;
 
 mod figlet;
+mod new;
 mod save;
 mod text;
 mod worlds_widget;
+
+pub use crate::underterm::new::new;
 
 pub enum Map {
     Intro,
     Menu,
     Exit,
+    New,
 }
 
 struct IntroScene {
@@ -194,8 +198,7 @@ pub async fn introduction(rael: &mut Rael) -> Map {
             }
             rael.force_clear();
             return Map::Menu;
-        }
-        if !should_exit {
+        } else {
             sleep(Duration::from_secs(1)).await;
         }
     }
@@ -205,7 +208,7 @@ pub async fn introduction(rael: &mut Rael) -> Map {
     Map::Menu
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum MapPage {
     Main,
     Settings,
@@ -283,13 +286,17 @@ impl Buttons {
 pub async fn menu(rael: &mut Rael) -> Map {
     let mut page = MapPage::Main;
     let world = if Save::save_exist() {
-        let save = Save::load().unwrap();
-        Some(World {
-            name: save.name,
-            map_name: save.map_path,
-            level_of_violence: save.lvl.to_string(),
-            time: save.time,
-        })
+        let save = Save::load();
+        if let Ok(save) = save {
+            Some(World {
+                name: Some(save.name),
+                map_name: Some(save.map_path),
+                level_of_violence: Some(save.lvl.to_string()),
+                time: Some(save.time),
+            })
+        } else {
+            None
+        }
     } else {
         None
     };
@@ -340,11 +347,13 @@ pub async fn menu(rael: &mut Rael) -> Map {
         "./src/underterm/term.flf",
         40,
     );
+    let mut active_exit = false;
 
     loop {
         match &page {
             MapPage::Main => {
                 rael.clear();
+                let mut state: Option<State> = None;
 
                 let styled_btns = main_buttons.get_btns_text();
 
@@ -355,47 +364,72 @@ pub async fn menu(rael: &mut Rael) -> Map {
 
                 let _ = rael.render(None).await;
 
-                let mut state: Option<State> = None;
+                if active_exit {
+                    let mut z = 1.0;
+                    for _ in 0..20 {
+                        rael.force_clear();
+                        z += 0.1;
+                        let styled_btns = main_buttons.get_btns_text();
 
-                tokio::select! {
-                    _ = async {
-                        loop {
-                            let snapshot = rael.inputs.take_snapshot().await;
-
-                            if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Up, KeyModifiers::NONE)) {
-                                 state = Some(State::Up);
-                                break;
-                            }
-
-                            if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Down, KeyModifiers::NONE)) {
-                                state = Some(State::Down);
-                                break;
-                            }
-
-                            if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Enter, KeyModifiers::NONE)) {
-                                state = Some(State::Enter);
-                                break;
-                            };
-
-                            sleep(Duration::from_millis(8)).await;
+                        for (i, styled_text) in styled_btns.iter().enumerate() {
+                            s.y = (i as u16 * 18).into();
+                            s.set_text(rael, &vec![styled_text.clone()]);
                         }
-                    } => {
-                        if state == Some(State::Up) {
-                            main_buttons.up();
-                        } else if state == Some(State::Down) {
-                            main_buttons.down();
-                        } else if state == Some(State::Enter) {
-                            page = main_buttons.enter();
-                        }
+
+                        let _ = rael.render(Some(z)).await;
+                        sleep(Duration::from_millis(30)).await;
                     }
-                };
+                    rael.force_clear();
+                    page = MapPage::Worlds;
+                } else {
+                    tokio::select! {
+                        _ = async {
+                            loop {
+                                let snapshot = rael.inputs.take_snapshot().await;
+
+                                if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Up, KeyModifiers::NONE)) {
+                                     state = Some(State::Up);
+                                    break;
+                                }
+
+                                if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Down, KeyModifiers::NONE)) {
+                                    state = Some(State::Down);
+                                    break;
+                                }
+
+                                if snapshot.keys.contains(&KeyEvent::new(crossterm::event::KeyCode::Enter, KeyModifiers::NONE)) {
+                                    state = Some(State::Enter);
+                                    break;
+                                };
+
+                                sleep(Duration::from_millis(8)).await;
+                            }
+                        } => {
+                            if state == Some(State::Up) {
+                                main_buttons.up();
+                            } else if state == Some(State::Down) {
+                                main_buttons.down();
+                            } else if state == Some(State::Enter) {
+                                if main_buttons.enter() == MapPage::Worlds {
+                                   active_exit = true;
+                                } else {
+                                    page = main_buttons.enter()
+                                }
+                            }
+                        }
+                    };
+                }
             }
             MapPage::Settings => return Map::Exit,
             MapPage::Worlds => {
-                rael.clear();
-                let texts = world_buttons.get_btns_text();
-                world.draw_world(rael, 10, texts);
-                let _ = rael.render(None).await;
+                rael.force_clear();
+                if let Some(world) = &world {
+                    let texts = world_buttons.get_btns_text();
+                    world.draw_world(rael, 10, texts);
+                    let _ = rael.render(None).await;
+                } else {
+                    return Map::New;
+                }
                 let mut state: Option<State> = None;
                 tokio::select! {
                     _ = async {
