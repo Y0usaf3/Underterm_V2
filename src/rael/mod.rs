@@ -149,7 +149,7 @@ impl Rael {
 
     pub fn set_text(&mut self, x: usize, y: usize, z: u8, bg: Color, fg: Color, cchar: char) {
         if x > MAX || y > MAX / 2 {
-            panic!("y={y} and x={x}, one of them exceeds MAX:{MAX}");
+            return;
         }
         let y = if y.is_multiple_of(2) { y } else { y - 1 };
         if self.z_buffer[y][x] <= z {

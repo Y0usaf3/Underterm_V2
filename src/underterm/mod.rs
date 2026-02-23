@@ -284,6 +284,7 @@ impl Buttons {
 }
 
 pub async fn menu(rael: &mut Rael) -> Map {
+    rael.force_clear();
     let mut page = MapPage::Main;
     let world = if Save::save_exist() {
         let save = Save::load();
