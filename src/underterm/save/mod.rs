@@ -13,7 +13,7 @@ pub struct Save {
     pub name: String,
     pub map_path: String,
     pub time: String,
-    pub follower: String,
+    pub follower: Option<String>,
     pub lvl: u8,
     pub g: u16,
     pub monster_killed: u16,
@@ -33,6 +33,25 @@ impl Save {
         std::fs::create_dir_all(&dir)?;
 
         Ok(dir.join("save.bin"))
+    }
+
+    pub fn create_world(name: String) -> std::io::Result<()> {
+        let base = Save::save_path()?;
+        let mut save_file = std::fs::File::create(base)?;
+        let default_world = Save {
+            name,
+            map_path: "1.0".to_string(),
+            time: "00:00".to_string(),
+            follower: None,
+            lvl: 1,
+            g: 0,
+            monster_killed: 0,
+            monster_spared: 0,
+            items: Vec::new(),
+            weapon: 1,
+        };
+        save_file.write_all(&wincode::serialize(&default_world).unwrap())?;
+        Ok(())
     }
 
     pub fn save_exist() -> bool {

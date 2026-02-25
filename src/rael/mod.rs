@@ -38,7 +38,9 @@ impl Color {
 
     pub fn make_it_more_deltarune(&self, deltarune: f32) -> Self {
         let deltarune = deltarune.clamp(0.0, 2.0);
-        if deltarune > 1.0 {
+        if deltarune == 1.0 {
+            *self
+        } else if deltarune > 1.0 {
             let light_factor = (deltarune - 1.0).min(1.0);
 
             let r = self.r as f32 + (255.0 - self.r as f32) * light_factor;
